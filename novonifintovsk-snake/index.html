@@ -1,0 +1,77 @@
+﻿<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>овонифинтовск — мейка-надпись</title>
+  <style>
+:root{--pink:#ff4fb7;--purple:#7a3cff;--bg:#0b0613;--grid:#1a0f2b;--text:#fff}
+html,body{height:100%}body{margin:0;background:radial-gradient(1200px 800px at 70% 10%,rgba(255,79,183,.12),transparent 60%),radial-gradient(900px 700px at 20% 80%,rgba(122,60,255,.15),transparent 60%),var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Cantarell,Noto Sans,sans-serif}
+#game{display:block;width:100vw;height:100vh}
+.overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(11,6,19,.65);backdrop-filter:blur(6px);opacity:0;pointer-events:none;transition:opacity .25s ease}
+.overlay.visible{opacity:1;pointer-events:auto}
+.panel{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);border-radius:16px;padding:28px 24px;max-width:520px;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.panel h1{margin:0 0 8px;font-weight:800;letter-spacing:.5px;background:linear-gradient(45deg,var(--pink),var(--purple));-webkit-background-clip:text;background-clip:text;color:transparent}
+.panel h2{margin:0 0 8px;font-weight:800}
+.panel p{margin:0 0 18px;opacity:.9}
+.hint{opacity:.8;font-size:.9rem}
+.btn{appearance:none;border:0;border-radius:12px;padding:12px 18px;background:linear-gradient(135deg,var(--pink),var(--purple));color:#fff;font-weight:700;cursor:pointer;transition:transform .06s ease,box-shadow .2s ease}
+.btn:hover{transform:translateY(-1px);box-shadow:0 8px 18px rgba(122,60,255,.35)}
+.btn:active{transform:translateY(0)}
+  </style>
+</head>
+<body>
+  <canvas id="game"></canvas>
+  <div id="startScreen" class="overlay visible">
+    <div class="panel">
+      <h1>овонифинтовск</h1>
+      <p>Собирай еду, чтобы вырастить надпись — каждая буква добавляется по порядку.</p>
+      <button id="startBtn" class="btn">Старт</button>
+      <div class="hint">Стрелки / WASD — управление</div>
+    </div>
+  </div>
+  <div id="gameOverScreen" class="overlay">
+    <div class="panel">
+      <h2>Game Over</h2>
+      <p class="score">Счёт: <span id="finalScore">0</span></p>
+      <button id="restartBtn" class="btn">грать снова</button>
+    </div>
+  </div>
+  <script>
+(function(){
+const canvas=document.getElementById("game");
+const ctx=canvas.getContext("2d");
+const startScreen=document.getElementById("startScreen");
+const gameOverScreen=document.getElementById("gameOverScreen");
+const startBtn=document.getElementById("startBtn");
+const restartBtn=document.getElementById("restartBtn");
+const finalScoreEl=document.getElementById("finalScore");
+const COLOR_PINK="#ff4fb7";
+const COLOR_PURPLE="#7a3cff";
+const COLOR_GRID="#1a0f2b";
+const WORD="новонифинтовск";
+let cell=36,cols=0,rows=0,dpr=Math.max(1,Math.min(2,window.devicePixelRatio||1));
+let stepMs=140,lastTs=0,acc=0,lerp=0;
+let state="start";
+let dir={x:1,y:0},nextDir={x:1,y:0};
+let snake=[],targetLen=1,food=null,score=0;
+const keyToDir={ArrowUp:{x:0,y:-1},ArrowDown:{x:0,y:1},ArrowLeft:{x:-1,y:0},ArrowRight:{x:1,y:0},w:{x:0,y:-1},a:{x:-1,y:0},s:{x:0,y:1},d:{x:1,y:0},W:{x:0,y:-1},A:{x:-1,y:0},S:{x:0,y:1},D:{x:1,y:0}};
+window.addEventListener("keydown",e=>{const nd=keyToDir[e.key];if(!nd)return;if(state==="start"){start();return;}if(state!=="running")return;if(snake.length>1&&nd.x===-dir.x&&nd.y===-dir.y)return;nextDir=nd;});
+startBtn.addEventListener("click",start);
+restartBtn.addEventListener("click",()=>{hide(gameOverScreen);start();});
+function show(el){el.classList.add("visible");}function hide(el){el.classList.remove("visible");}
+function start(){state="running";hide(startScreen);score=0;dir=nextDir={x:1,y:0};const sx=Math.floor(cols/3),sy=Math.floor(rows/2);snake=[{x:sx,y:sy,fromX:sx,fromY:sy}];targetLen=1;placeFood();acc=0;lastTs=performance.now();lerp=0;stepMs=140;}
+function over(){state="gameover";finalScoreEl.textContent=String(score);show(gameOverScreen);}
+function resize(){const vw=innerWidth,vh=innerHeight;cols=Math.max(16,Math.floor(vw/cell));rows=Math.max(12,Math.floor(vh/cell));dpr=Math.max(1,Math.min(2,devicePixelRatio||1));canvas.style.width=`${cols*cell}px`;canvas.style.height=`${rows*cell}px`;canvas.width=Math.floor(cols*cell*dpr);canvas.height=Math.floor(rows*cell*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);ctx.font=`600 ${Math.floor(cell*0.8)}px system-ui,-apple-system,Segoe UI,Roboto,sans-serif`;ctx.textBaseline="middle";ctx.textAlign="center";if(state==="running"){show(startScreen);state="start";}}
+addEventListener("resize",resize);resize();show(startScreen);
+function placeFood(){let fx,fy,c=0;do{fx=Math.floor(Math.random()*cols);fy=Math.floor(Math.random()*rows);c++;if(c>1000)break;}while(snake.some(s=>s.x===fx&&s.y===fy));food={x:fx,y:fy};}
+function step(){dir=nextDir;for(let i=0;i<snake.length;i++){snake[i].fromX=snake[i].x;snake[i].fromY=snake[i].y;}const head=snake[0];const nh={x:head.x+dir.x,y:head.y+dir.y,fromX:head.x,fromY:head.y};if(nh.x<0||nh.x>=cols||nh.y<0||nh.y>=rows){over();return;}for(let i=0;i<snake.length;i++){if(snake[i].x===nh.x&&snake[i].y===nh.y){over();return;}}snake.unshift(nh);if(food&&nh.x===food.x&&nh.y===food.y){targetLen++;score++;placeFood();stepMs=Math.max(90,140-Math.min(30,score*2));}while(snake.length>targetLen){snake.pop();}}
+function grid(){const w=cols*cell,h=rows*cell;ctx.clearRect(0,0,w,h);ctx.save();ctx.strokeStyle=COLOR_GRID;ctx.lineWidth=1;ctx.globalAlpha=.35;for(let x=0;x<=cols;x++){ctx.beginPath();ctx.moveTo(x*cell+.5,0);ctx.lineTo(x*cell+.5,h);ctx.stroke();}for(let y=0;y<=rows;y++){ctx.beginPath();ctx.moveTo(0,y*cell+.5);ctx.lineTo(w,y*cell+.5);ctx.stroke();}ctx.restore();}
+function drawFood(t){if(!food)return;const cx=food.x*cell+cell/2,cy=food.y*cell+cell/2;const pul=.25+.1*Math.sin(t/300);const r=(cell*(.25+pul))/2;const g=ctx.createRadialGradient(cx,cy,2,cx,cy,r*2);g.addColorStop(0,COLOR_PINK);g.addColorStop(1,COLOR_PURPLE);ctx.save();ctx.fillStyle=g;ctx.shadowColor=COLOR_PINK;ctx.shadowBlur=12;ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.fill();ctx.restore();}
+function drawSnake(){for(let i=0;i<snake.length;i++){const s=snake[i];const rx=s.fromX*(1-lerp)+s.x*lerp,ry=s.fromY*(1-lerp)+s.y*lerp;const cx=rx*cell+cell/2,cy=ry*cell+cell/2;const letter=WORD[i%WORD.length];ctx.save();ctx.fillStyle=COLOR_PINK;ctx.strokeStyle=COLOR_PURPLE;ctx.lineWidth=2;ctx.shadowColor=COLOR_PINK;ctx.shadowBlur=i===0?18:10;const scale=i===0?.92:.86;ctx.font=`800 ${Math.floor(cell*scale)}px system-ui,-apple-system,Segoe UI,Roboto,sans-serif`;ctx.translate(cx,cy);ctx.strokeText(letter,0,0);ctx.fillText(letter,0,0);ctx.restore();}}
+function loop(ts){if(!lastTs)lastTs=ts;const dt=Math.min(50,ts-lastTs);lastTs=ts;if(state==="running"){acc+=dt;lerp=Math.min(1,acc/stepMs);while(acc>=stepMs&&state==="running"){acc-=stepMs;lerp=Math.min(1,acc/stepMs);step();}}else{lerp=1}grid();drawFood(ts);drawSnake();requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+})();
+  </script>
+</body>
+</html>
